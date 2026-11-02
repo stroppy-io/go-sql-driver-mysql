@@ -1948,6 +1948,10 @@ func TestPreparedManyCols(t *testing.T) {
 	})
 }
 
+// maxTestConnections is the connection count TestConcurrent's load is pinned
+// to: what the reference servers (MySQL 8.0, 8.4 and 9) advertise.
+const maxTestConnections = 151
+
 func TestConcurrent(t *testing.T) {
 	if enabled, _ := readBool(os.Getenv("MYSQL_TEST_CONCURRENT")); !enabled {
 		t.Skip("MYSQL_TEST_CONCURRENT env var not set")
@@ -1973,6 +1977,15 @@ func TestConcurrent(t *testing.T) {
 		err := dbt.db.QueryRow("SELECT @@max_connections").Scan(&max)
 		if err != nil {
 			dbt.Fatalf("%s", err.Error())
+		}
+
+		// Conformity: the load is the reference's 151 connections, whatever
+		// the server advertises. Some servers advertise a limit they do not
+		// enforce (2147483647 on OceanBase, which a 2^31-connection storm wedges)
+		// or none at all (0 on several MySQL-compatible engines, where the loop
+		// below never ran and the test passed having opened nothing).
+		if max > maxTestConnections || max <= 0 {
+			max = maxTestConnections
 		}
 		dbt.Logf("testing up to %d concurrent connections \r\n", max)
 
