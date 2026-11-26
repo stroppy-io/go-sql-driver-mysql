@@ -1804,7 +1804,11 @@ func TestCloseStmtBeforeRows(t *testing.T) {
 // http://code.google.com/p/go/issues/detail?id=3734
 func TestStmtMultiRows(t *testing.T) {
 	runTestsParallel(t, dsn, func(dbt *DBTest, _ string) {
-		stmt, err := dbt.db.Prepare("SELECT 1 UNION SELECT 0")
+		// Conformity: the ORDER BY is not upstream's. `SELECT 1 UNION SELECT 0`
+		// promises no row order, and the test reads the two rows by position; a
+		// server that answers them the other way is not wrong. Descending the
+		// first column, 1 then 0 is the order MySQL documents.
+		stmt, err := dbt.db.Prepare("SELECT 1 UNION SELECT 0 ORDER BY 1 DESC")
 		if err != nil {
 			dbt.Fatal(err)
 		}
